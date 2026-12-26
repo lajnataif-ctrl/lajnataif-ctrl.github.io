@@ -1,0 +1,11 @@
+// يحفظ نسخة الجوال في الجهاز عشان تشتغل بدون نت. ما يحفظ أي بيانات معاملات هنا.
+const CACHE = 'lajna-field-v1';
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', e => {
+  const r = e.request; if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+  // جرّب النت أولاً (عشان توصل التحديثات)، وإذا ما فيه نت استخدم النسخة المحفوظة
+  e.respondWith(Promise.race([fetch(r).then(res => { if (res && res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); } return res; }), new Promise((_, rej) => setTimeout(rej, 4000))])
+    .catch(() => caches.match(r, {ignoreSearch: true}).then(m => m || caches.match('index.html'))));
+});
